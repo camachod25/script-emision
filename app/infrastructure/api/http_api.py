@@ -64,7 +64,8 @@ class HttpApiEmision:
 
     def emitir(self, tipo: TipoDocumento, ruc: str, clave_firma: str, documentos: list[dict]) -> str:
         body = {"ruc": ruc, "clave_firma": clave_firma, tipo.clave_lista: documentos}
-        task_id = self._data(self._llamar("POST", tipo, "emitir", json=body)).get("task_id")
+        # No idempotente: solo se reintenta si no se llegó a conectar (la tarea podría encolarse dos veces)
+        task_id = self._data(self._llamar("POST", tipo, "emitir", idempotente=False, json=body)).get("task_id")
         if not task_id:
             raise ApiError("La API no devolvió task_id al emitir")
         return str(task_id)
@@ -125,12 +126,12 @@ class HttpApiEmision:
     # ------------------------------------------------------------------ HTTP
 
     def _llamar(self, metodo: str, tipo: TipoDocumento, accion: str, aceptar: tuple[int, ...] = (),
-                **kwargs) -> requests.Response:
+                idempotente: bool = True, **kwargs) -> requests.Response:
         url = f"{self.base_url}/api/emitidos/{tipo.url}/{accion}"
         ultimo: _Reintentable | None = None
         for intento in range(1, self.reintentos + 1):
             try:
-                respuesta = self._una_llamada(metodo, url, accion, tipo, aceptar, **kwargs)
+                respuesta = self._una_llamada(metodo, url, accion, tipo, aceptar, idempotente, **kwargs)
                 self.llamadas_ok += 1
                 return respuesta
             except _Reintentable as exc:
@@ -147,12 +148,17 @@ class HttpApiEmision:
         self.llamadas_fallidas += 1
         raise ApiError(f"{metodo} {accion}: {ultimo}", getattr(ultimo, "status", None))
 
-    def _una_llamada(self, metodo, url, accion, tipo, aceptar, **kwargs) -> requests.Response:
+    def _una_llamada(self, metodo, url, accion, tipo, aceptar, idempotente, **kwargs) -> requests.Response:
         self._n += 1
         headers = {"X-Request-ID": f"{self.run_id}-{self._n}"}
         inicio = time.perf_counter()
         try:
             respuesta = self.session.request(metodo, url, headers=headers, timeout=self.timeout, **kwargs)
+        except requests.ReadTimeout as exc:
+            if not idempotente:
+                raise ApiError(f"{metodo} {accion}: sin respuesta (pudo haberse procesado): {exc}",
+                               ambiguo=True) from exc
+            raise _Reintentable(f"sin respuesta de la API: {exc}") from exc
         except (requests.ConnectionError, requests.Timeout) as exc:
             raise _Reintentable(f"sin conexión con la API: {exc}") from exc
         except requests.RequestException as exc:
@@ -163,6 +169,8 @@ class HttpApiEmision:
         status = respuesta.status_code
         if status in aceptar:
             return respuesta
+        if status >= 500 and not idempotente:
+            raise ApiError(f"{metodo} {accion}: HTTP {status}: {self._mensaje_error(respuesta)}", status, ambiguo=True)
         if status >= 500:
             raise _Reintentable(f"HTTP {status}: {self._mensaje_error(respuesta)}", status)
         if status >= 400:

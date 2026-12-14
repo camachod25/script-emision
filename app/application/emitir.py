@@ -175,6 +175,13 @@ class EmitirPendientes:
         try:
             task_id = self.api.emitir(self._tipo, ruc, self.claves_firma[ruc], list(aceptados.values()))
         except ApiError as exc:
+            if exc.ambiguo:
+                # la API pudo haber encolado la tarea: quedan EN_PROCESO y la consolidación decide
+                self._log(logging.ERROR, "emitir.emitir.ambiguo",
+                          f"emitir sin respuesta clara; {len(aceptados)} documento(s) quedan EN_PROCESO: {exc}",
+                          ruc=ruc, lote=numero)
+                r.rucs_en_vuelo.add(ruc)
+                return
             self._log(logging.ERROR, "emitir.emitir.error",
                       f"Falló emitir; {len(aceptados)} documento(s) vuelven a PENDIENTE: {exc}", ruc=ruc, lote=numero)
             for pk in aceptados:

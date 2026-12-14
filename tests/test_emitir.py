@@ -155,3 +155,11 @@ def test_error_al_leer_pendientes(fuente, api):
     fuente.falla_lectura = True
     r = caso(fuente, api).ejecutar(FACT)
     assert r.leidas == 0 and api.recibidos == []
+
+
+def test_falla_ambigua_de_emitir_queda_en_proceso(fuente, api):
+    # la API pudo haber encolado la tarea: no se devuelve a PENDIENTE (evita doble envío)
+    api.falla_emitir = ApiError("HTTP 502", ambiguo=True)
+    r = caso(fuente, api).ejecutar(FACT)
+    assert all(fuente.estado(pk) == "EN_PROCESO" for pk in "123")
+    assert r.rucs_en_vuelo == {RUC} and r.devueltas_a_pendiente == 0

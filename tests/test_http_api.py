@@ -190,3 +190,30 @@ def test_no_registra_body(api, rsps, caplog):
     assert "clave-secreta" not in caplog.text
     assert any(getattr(r, "evento", None) == "api.request" for r in caplog.records)
     assert all("clave-secreta" not in str(getattr(r, "ctx", "")) for r in caplog.records)
+
+
+def test_emitir_no_reintenta_5xx_y_es_ambiguo(api, rsps):
+    rsps.post(f"{BASE}/emitir", body="<html>502</html>", status=502)
+    with pytest.raises(ApiError) as e:
+        api.emitir(FACT, RUC, "k1", [])
+    assert e.value.ambiguo is True and len(rsps.calls) == 1
+
+
+def test_emitir_read_timeout_es_ambiguo(api, rsps):
+    rsps.post(f"{BASE}/emitir", body=requests.ReadTimeout("read timed out"))
+    with pytest.raises(ApiError) as e:
+        api.emitir(FACT, RUC, "k1", [])
+    assert e.value.ambiguo is True and len(rsps.calls) == 1
+
+
+def test_emitir_reintenta_si_no_conecto(api, rsps):
+    rsps.post(f"{BASE}/emitir", body=requests.ConnectionError("refused"))
+    rsps.post(f"{BASE}/emitir", json=ok({"task_id": "t-9"}), status=202)
+    assert api.emitir(FACT, RUC, "k1", []) == "t-9"
+
+
+def test_error_4xx_no_es_ambiguo(api, rsps):
+    rsps.post(f"{BASE}/emitir", json={"status": "error", "error": {"message": "clave_firma es obligatorio"}}, status=400)
+    with pytest.raises(ApiError) as e:
+        api.emitir(FACT, RUC, "", [])
+    assert e.value.ambiguo is False

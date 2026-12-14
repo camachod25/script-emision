@@ -29,12 +29,16 @@ class FuenteDocumentos(Protocol):
 
 
 class ApiError(Exception):
-    """Falla al hablar con la API de emisión (red, 4xx/5xx, respuesta inválida)."""
+    """Falla al hablar con la API de emisión (red, 4xx/5xx, respuesta inválida).
 
-    def __init__(self, mensaje: str, status: int | None = None) -> None:
+    `ambiguo`: la petición pudo haber llegado y procesarse (timeout de lectura o 5xx en una operación no idempotente).
+    """
+
+    def __init__(self, mensaje: str, status: int | None = None, ambiguo: bool = False) -> None:
         super().__init__(mensaje)
         self.mensaje = mensaje
         self.status = status
+        self.ambiguo = ambiguo
 
 
 @dataclass(frozen=True)
