@@ -99,7 +99,12 @@ Reglas que no se deben romper:
   llamar a la API) → `ERROR_ENVIO` o el estado de la API tal cual. `PENDIENTE`/`XML_GENERADO` de la API nunca se
   escriben en el ERP.
 - Se envía siempre `estado_consolidacion: "P"`; se llama a `recibir` antes de `emitir` para conocer los rechazos.
-- Solo se consolidan `AUTORIZADO`/`NO AUTORIZADO`, y después del commit en el ERP.
+- Solo se consolidan `AUTORIZADO`/`NO AUTORIZADO`, después del commit en el ERP y solo si se obtuvieron la fecha y el
+  mensaje.
+- `actualizar_estado.sql` debe tocar solo documentos propios (clave de acceso del documento, estados del script,
+  `:reclamado_antes_de`); ver la sección 13 del spec. `emitir` no es idempotente: un fallo ambiguo deja `EN_PROCESO`.
+- En Oracle, castear los binds que pueden ser nulos frente a columnas `DATE` (`CAST(:x AS DATE)`); SQLite en las
+  pruebas no detecta errores de tipos.
 - Logs: `log_evento(logger, nivel, "codigo.evento", mensaje, tipo=..., **ctx)`; archivo diario
   `script-emision-AAAA-MM-DD.log` en `LOG_DIR` con purga por `LOG_RETENCION_DIAS`. Nunca registrar `clave_firma`,
   la contraseña de la BD ni bodies.
