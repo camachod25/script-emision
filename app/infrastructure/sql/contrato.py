@@ -8,32 +8,21 @@ from dataclasses import dataclass, field
 from sqlalchemy import bindparam, text
 from sqlalchemy.engine import Engine
 
+from app.domain import campos
 from app.infrastructure.sql.cargador import CargadorSql
 
-OPCIONALES_PENDIENTES = frozenset({
-    "direccion_comprador", "telefono_comprador", "correo_comprador", "propina", "moneda", "guia_remision",
-    "total_sin_impuestos", "total_descuento", "total_impuestos", "importe_total",
-})
-
 CONSULTAS: dict[str, frozenset[str]] = {
-    "pendientes": frozenset({
-        "pk_cliente", "ruc", "ambiente", "tipo_emision", "cod_doc", "estab", "pto_emi", "secuencial",
-        "fecha_emision", "tipo_id_comprador", "id_comprador", "razon_social_comprador",
-    }),
-    "detalles": frozenset({
-        "pk_cliente", "linea", "codigo_principal", "descripcion", "cantidad", "precio_unitario", "descuento",
-        "precio_total_sin_impuestos", "impuesto_codigo", "impuesto_codigo_porcentaje", "impuesto_tarifa",
-        "impuesto_base_imponible", "impuesto_valor",
-    }),
-    "pagos": frozenset({"pk_cliente", "forma_pago", "total"}),
-    "info_adicional": frozenset({"pk_cliente", "nombre", "valor"}),
+    "pendientes": campos.CABECERA_OBLIGATORIOS,
+    "detalles": campos.LINEA_OBLIGATORIOS,
+    "pagos": campos.PAGO_OBLIGATORIOS,
+    "info_adicional": campos.INFO_OBLIGATORIOS,
     "rucs_en_curso": frozenset({"ruc"}),
 }
 
 OPCIONALES: dict[str, frozenset[str]] = {
-    "pendientes": OPCIONALES_PENDIENTES,
-    "detalles": frozenset({"codigo_auxiliar"}),
-    "pagos": frozenset({"plazo", "unidad_tiempo"}),
+    "pendientes": campos.CABECERA_OPCIONALES,
+    "detalles": campos.LINEA_OPCIONALES,
+    "pagos": campos.PAGO_OPCIONALES,
 }
 
 ESCRITURAS: dict[str, frozenset[str]] = {

@@ -13,7 +13,12 @@ _CERO = Decimal("0")
 def _d(v) -> Decimal:
     if v is None:
         return _CERO
-    return v if isinstance(v, Decimal) else Decimal(str(v))
+    if isinstance(v, Decimal):
+        return v
+    try:
+        return Decimal(str(v))
+    except ArithmeticError:
+        return _CERO
 
 
 def _difiere(a: Decimal, b: Decimal) -> bool:

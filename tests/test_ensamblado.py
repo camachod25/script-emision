@@ -54,3 +54,8 @@ def test_clave_pk():
 
 def test_tipos():
     assert TIPOS["notas-credito"].clave_lista == "notas_credito" and len(TIPOS) == 6
+
+
+def test_tipar_no_revienta_con_texto_no_numerico():
+    from app.domain.ensamblado import tipar
+    assert tipar("cantidad", "abc") == "abc" and tipar("ambiente", "x") == "x"
