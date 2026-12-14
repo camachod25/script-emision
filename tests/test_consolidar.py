@@ -67,7 +67,8 @@ def test_recibida_y_devuelta_no_se_consolidan(fuente, api, estado):
 def test_api_pendiente_vuelve_a_pendiente(fuente, api):
     emitida(api, "PENDIENTE")
     r = caso(fuente, api).ejecutar(FACT)
-    assert fuente.cambios == [CambioEstado("1", "PENDIENTE", AHORA)]
+    # lleva la clave para que el SQL compruebe que el documento es de este ERP
+    assert fuente.cambios == [CambioEstado("1", "PENDIENTE", AHORA, clave_acceso="CA1")]
     assert api.consolidados == [] and r.devueltos_a_pendiente == 1
 
 

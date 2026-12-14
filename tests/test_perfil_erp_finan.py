@@ -36,3 +36,14 @@ def test_listas_usan_pks():
 def test_reclamar_solo_si_sigue_pendiente():
     sql = PERFIL.sentencia(FACT, "reclamar")
     assert "FCA_ESTADO_ELECTRONICO = 'PENDIENTE'" in sql and "FCA_ESTADO = 'GENERADA'" in sql
+
+
+def test_fecha_autorizacion_casteada_a_date():
+    # Oracle: COALESCE(<bind NULL sin tipo>, <columna DATE>) da ORA-00932
+    assert "CAST(:fecha_autorizacion AS DATE)" in PERFIL.sentencia(FACT, "actualizar_estado")
+
+
+def test_actualizar_estado_solo_documentos_propios():
+    sql = PERFIL.sentencia(FACT, "actualizar_estado")
+    assert "SUBSTR(:clave_acceso, 25, 15)" in sql and "SUBSTR(:clave_acceso, 11, 13)" in sql
+    assert "FCA_ESTADO_ELECTRONICO IN ('EN_PROCESO', 'RECIBIDA', 'DEVUELTA')" in sql

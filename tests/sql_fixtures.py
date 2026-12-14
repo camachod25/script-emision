@@ -44,6 +44,11 @@ def insertar_factura(cx, pk, estado="PENDIENTE", ruc=RUC, observacion="Gracias")
     ), {"pk": pk})
 
 
+def clave(pk, ruc=RUC, estab="001", pto="002"):
+    """Clave de acceso de 49 dígitos con la estructura del SRI (fecha, tipo, ruc, ambiente, serie, secuencial...)."""
+    return f"14122026" + "01" + ruc + "1" + estab + pto + f"{int(pk):09d}" + "12345678" + "1" + "7"
+
+
 def fila(engine, pk):
     with engine.connect() as cx:
         return dict(cx.execute(text("SELECT * FROM cab WHERE FCA_ID = :pk"), {"pk": pk}).mappings().one())

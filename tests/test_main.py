@@ -5,7 +5,7 @@ import pytest
 from app.application.ports import ApiError, DocumentoEmitido
 from app.entrypoint.main import main
 from tests.fakes import FakeApi
-from tests.sql_fixtures import PERFIL, RUC, crear_engine, crear_erp, fila
+from tests.sql_fixtures import PERFIL, RUC, clave, crear_engine, crear_erp, fila
 
 
 @pytest.fixture
@@ -33,12 +33,12 @@ def correr(argv, env, engine, api):
 
 def test_procesar_end_to_end(tmp_path, engine):
     api = FakeApi()
-    api.emitidas[RUC] = [DocumentoEmitido("CA1", "1", "AUTORIZADO")]
+    api.emitidas[RUC] = [DocumentoEmitido(clave(1), "1", "AUTORIZADO")]
     codigo, _ = correr(["procesar"], entorno(tmp_path), engine, api)
     f = fila(engine, 1)
     assert codigo == 0
-    assert (f["ESTADO_ELECTRONICO"], f["CLAVE_ACCESO"]) == ("AUTORIZADO", "CA1")
-    assert api.emitidos == [(RUC, "k1", ["1"])] and api.consolidados == [(RUC, "CA1")]
+    assert (f["ESTADO_ELECTRONICO"], f["CLAVE_ACCESO"]) == ("AUTORIZADO", clave(1))
+    assert api.emitidos == [(RUC, "k1", ["1"])] and api.consolidados == [(RUC, clave(1))]
     logs = list((tmp_path / "logs").glob("script-emision-*.log"))
     assert len(logs) == 1 and "run.fin" in logs[0].read_text(encoding="utf-8")
 
@@ -54,7 +54,7 @@ def test_consolidar_solo(tmp_path, engine):
     with engine.begin() as cx:
         cx.exec_driver_sql("UPDATE cab SET ESTADO_ELECTRONICO = 'EN_PROCESO'")
     api = FakeApi()
-    api.emitidas[RUC] = [DocumentoEmitido("CA1", "1", "NO AUTORIZADO")]
+    api.emitidas[RUC] = [DocumentoEmitido(clave(1), "1", "NO AUTORIZADO")]
     codigo, _ = correr(["consolidar"], entorno(tmp_path), engine, api)
     assert codigo == 0 and fila(engine, 1)["ESTADO_ELECTRONICO"] == "NO AUTORIZADO" and api.recibidos == []
 

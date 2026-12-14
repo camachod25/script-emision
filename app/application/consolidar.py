@@ -96,7 +96,9 @@ class ConsolidarEmitidos:
         if estado == API_PENDIENTE:
             if en_vuelo or not doc.pk_cliente:
                 return
-            if self._escribir(CambioEstado(doc.pk_cliente, PENDIENTE, self._fecha), ctx, r):
+            # con la clave: el SQL verifica que el documento sea de este ERP antes de devolverlo a PENDIENTE
+            cambio = CambioEstado(doc.pk_cliente, PENDIENTE, self._fecha, clave_acceso=doc.clave_acceso or None)
+            if self._escribir(cambio, ctx, r):
                 r.devueltos_a_pendiente += 1
                 self._log(logging.INFO, "consolidar.reenvio",
                           "La API no llegó a generar el XML: vuelve a PENDIENTE para reenviarse", **ctx)

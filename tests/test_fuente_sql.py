@@ -8,7 +8,7 @@ from app.domain.tipos import TIPOS
 from app.infrastructure.sql import fuente_sql
 from app.infrastructure.sql.cargador import CargadorSql
 from app.infrastructure.sql.fuente_sql import SqlFuenteDocumentos
-from tests.sql_fixtures import PERFIL, RUC, crear_erp, fila
+from tests.sql_fixtures import PERFIL, RUC, clave, crear_erp, fila
 
 FACT = TIPOS["facturas"]
 AHORA = datetime(2026, 12, 14, 3, 0, 0)
@@ -55,10 +55,11 @@ def test_reclamar_una_sola_vez(fuente, engine):
 
 
 def test_actualizar_estado_no_pisa_clave(fuente, engine):
-    assert fuente.actualizar_estado(FACT, CambioEstado("1", "RECIBIDA", AHORA, clave_acceso="CA1")) == 1
+    fuente.reclamar(FACT, "1", AHORA)
+    assert fuente.actualizar_estado(FACT, CambioEstado("1", "RECIBIDA", AHORA, clave_acceso=clave(1))) == 1
     assert fuente.actualizar_estado(FACT, CambioEstado("1", "AUTORIZADO", AHORA, mensaje="ok")) == 1
     f = fila(engine, 1)
-    assert (f["ESTADO_ELECTRONICO"], f["CLAVE_ACCESO"], f["MENSAJE"]) == ("AUTORIZADO", "CA1", "ok")
+    assert (f["ESTADO_ELECTRONICO"], f["CLAVE_ACCESO"], f["MENSAJE"]) == ("AUTORIZADO", clave(1), "ok")
     assert fuente.actualizar_estado(FACT, CambioEstado("999", "AUTORIZADO", AHORA)) == 0
 
 
@@ -79,3 +80,24 @@ def test_carpetas_que_no_son_tipos_se_ignoran(tmp_path):
     (tmp_path / "facturas").mkdir()
     (tmp_path / "otra").mkdir()
     assert [t.url for t in CargadorSql(tmp_path).tipos_activos()] == ["facturas"]
+
+
+def test_clave_de_otro_documento_no_se_escribe(fuente, engine):
+    fuente.reclamar(FACT, "1", AHORA)
+    assert fuente.actualizar_estado(FACT, CambioEstado("1", "AUTORIZADO", AHORA, clave_acceso=clave(99))) == 0
+    assert fuente.actualizar_estado(FACT, CambioEstado("1", "AUTORIZADO", AHORA, clave_acceso=clave(1, ruc="0990011674001"))) == 0
+    assert fila(engine, 1)["ESTADO_ELECTRONICO"] == "EN_PROCESO"
+
+
+def test_documento_resuelto_no_vuelve_a_pendiente(fuente, engine):
+    # FCA_ID 3 ya está AUTORIZADO en el ERP: ni otro estado ni una vuelta a PENDIENTE lo tocan
+    assert fuente.actualizar_estado(FACT, CambioEstado("3", "PENDIENTE", AHORA, clave_acceso=clave(3))) == 0
+    assert fuente.actualizar_estado(FACT, CambioEstado("3", "ERROR_ENVIO", AHORA)) == 0
+    assert fila(engine, 3)["ESTADO_ELECTRONICO"] == "AUTORIZADO"
+
+
+def test_reescritura_idempotente_del_estado_final(fuente, engine):
+    fuente.reclamar(FACT, "1", AHORA)
+    cambio = CambioEstado("1", "AUTORIZADO", AHORA, clave_acceso=clave(1))
+    assert fuente.actualizar_estado(FACT, cambio) == 1
+    assert fuente.actualizar_estado(FACT, cambio) == 1   # consolidar falló la vez anterior: se repite
