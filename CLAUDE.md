@@ -2,14 +2,20 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Estado del repositorio
-
-Proyecto nuevo: por ahora solo existe `.venv` (Python 3.13), sin código, dependencias, pruebas ni archivos de Docker.
-Al agregar `requirements.txt`, `Dockerfile`, comandos de ejecución o pruebas, documentarlos en este archivo.
+## Comandos
 
 ```bash
-. .venv/bin/activate     # desarrollo local y pruebas
+. .venv/bin/activate && pip install -r requirements-dev.txt   # Python 3.13
+pytest                                                       # toda la suite (no necesita Oracle ni la API)
+pytest tests/test_emitir.py::test_flujo_feliz                # una prueba
+python -m app.entrypoint.main validar-sql                    # valida los .sql de SQL_DIR contra la BD (lee .env del entorno)
+python -m app.entrypoint.main procesar                       # emitir + consolidar (también: emitir | consolidar)
+docker build -t script-emision .
+docker run --rm --env-file .env -v $PWD/logs:/app/logs script-emision validar-sql
 ```
+
+Códigos de salida: `0` terminó (aunque haya documentos en `ERROR_ENVIO`), `1` ninguna llamada a la API tuvo éxito,
+`2` configuración inválida, SQL que no cumple el contrato o BD inaccesible.
 
 ## Docker
 
@@ -70,16 +76,30 @@ La fuente de verdad es el repo hermano: `README.md`, `docs/emision-y-logs.md`, l
   La API reprocesa sola los atascados en `XML_GENERADO`/`RECIBIDA`/`DEVUELTA`; no consolida.
 - XML y RIDE de un documento: `GET xml` / `GET ride` con `clave_acceso`.
 
-## Arquitectura esperada
+## Arquitectura
 
-Seguir la misma Clean Architecture de los repos hermanos (`../facturacion-electronica-emision`, `../script-sf`):
-dependencias hacia adentro (`infrastructure → application → domain`).
+Diseño completo en `docs/superpowers/specs/2026-12-14-script-emision-design.md` (flujo, estados, contrato SQL, logs).
+Clean Architecture en `app/`, dependencias hacia adentro (`infrastructure → application → domain`):
 
-- `domain`: entidades del documento del cliente y estados; sin dependencias externas.
-- `application`: casos de uso (extraer y emitir, consolidar) y puertos (repositorio de la BD del cliente, cliente de
-  la API de emisión).
-- `infrastructure`: adaptadores concretos (driver de la BD del cliente, cliente HTTP, configuración, logging).
-- Punto de entrada / composition root que arma las dependencias desde la configuración.
+- `domain`: `Documento`, ensamblado genérico de filas → payload (`ensamblado.py`), cuadre de montos, estados y
+  `TIPOS` (los seis comprobantes como dato: url + clave de lista; no hay un caso de uso por tipo).
+- `application`: `EmitirPendientes`, `ConsolidarEmitidos`, puertos `FuenteDocumentos` y `ApiEmision`, `log_evento`.
+- `infrastructure`: `sql/` (cargador, contrato, `SqlFuenteDocumentos` con SQLAlchemy `text()`), `api/http_api.py`,
+  `config.py` (solo variables de entorno, ver `.env.example`), `logging_setup.py`.
+- `entrypoint/main.py`: CLI y composition root.
 
-Los seis tipos de comprobante comparten flujo: modelar el tipo como dato (URL + clave de lista), no como un caso de
-uso por tipo.
+**El código no conoce tablas de ningún ERP.** Todo acceso al ERP pasa por los `.sql` de `SQL_DIR/<url del tipo>/`
+(`pendientes`, `detalles`, `pagos`, `info_adicional`, `reclamar`, `actualizar_estado`, `rucs_en_curso`), que
+devuelven columnas con los nombres del contrato (`app/infrastructure/sql/contrato.py`) y reciben parámetros con
+nombre. Un cliente o motor nuevo = otra carpeta en `sql/` + otra `ERP_DB_URL` (+ su driver). El perfil del primer
+cliente es `sql/erp_finan_oracle/`; las pruebas usan `tests/sql_sqlite/` sobre SQLite.
+
+Reglas que no se deben romper:
+- Estados del ERP: `PENDIENTE → EN_PROCESO` (reclamado con `UPDATE ... WHERE estado = 'PENDIENTE'` **antes** de
+  llamar a la API) → `ERROR_ENVIO` o el estado de la API tal cual. `PENDIENTE`/`XML_GENERADO` de la API nunca se
+  escriben en el ERP.
+- Se envía siempre `estado_consolidacion: "P"`; se llama a `recibir` antes de `emitir` para conocer los rechazos.
+- Solo se consolidan `AUTORIZADO`/`NO AUTORIZADO`, y después del commit en el ERP.
+- Logs: `log_evento(logger, nivel, "codigo.evento", mensaje, tipo=..., **ctx)`; archivo diario
+  `script-emision-AAAA-MM-DD.log` en `LOG_DIR` con purga por `LOG_RETENCION_DIAS`. Nunca registrar `clave_firma`,
+  la contraseña de la BD ni bodies.
