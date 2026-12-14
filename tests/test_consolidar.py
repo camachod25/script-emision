@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -68,7 +68,8 @@ def test_api_pendiente_vuelve_a_pendiente(fuente, api):
     emitida(api, "PENDIENTE")
     r = caso(fuente, api).ejecutar(FACT)
     # lleva la clave para que el SQL compruebe que el documento es de este ERP
-    assert fuente.cambios == [CambioEstado("1", "PENDIENTE", AHORA, clave_acceso="CA1")]
+    assert fuente.cambios == [CambioEstado("1", "PENDIENTE", AHORA, clave_acceso="CA1",
+                                           reclamado_antes_de=AHORA - timedelta(minutes=180))]
     assert api.consolidados == [] and r.devueltos_a_pendiente == 1
 
 

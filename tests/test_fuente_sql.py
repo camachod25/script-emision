@@ -1,5 +1,5 @@
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -101,3 +101,11 @@ def test_reescritura_idempotente_del_estado_final(fuente, engine):
     cambio = CambioEstado("1", "AUTORIZADO", AHORA, clave_acceso=clave(1))
     assert fuente.actualizar_estado(FACT, cambio) == 1
     assert fuente.actualizar_estado(FACT, cambio) == 1   # consolidar falló la vez anterior: se repite
+
+
+def test_vuelta_a_pendiente_respeta_antiguedad_del_reclamo(fuente, engine):
+    fuente.reclamar(FACT, "1", AHORA)
+    reciente = CambioEstado("1", "PENDIENTE", AHORA, clave_acceso=clave(1), reclamado_antes_de=AHORA - timedelta(hours=1))
+    assert fuente.actualizar_estado(FACT, reciente) == 0       # otra ejecución puede tener la tarea en cola
+    vieja = CambioEstado("1", "PENDIENTE", AHORA, clave_acceso=clave(1), reclamado_antes_de=AHORA + timedelta(minutes=1))
+    assert fuente.actualizar_estado(FACT, vieja) == 1

@@ -110,7 +110,8 @@ def _ejecutar(comando, settings, logger, run_id, engine_factory, api_factory):
         fuente, api, settings.claves_firma, lote_maximo=settings.lote_maximo, lote_emision=settings.lote_emision,
         max_mensaje=settings.max_mensaje, reloj=datetime.now, logger=logger,
     )
-    consolidar = ConsolidarEmitidos(fuente, api, max_mensaje=settings.max_mensaje, reloj=datetime.now, logger=logger)
+    consolidar = ConsolidarEmitidos(fuente, api, max_mensaje=settings.max_mensaje, reloj=datetime.now, logger=logger,
+                                    reenvio_minutos=settings.reenvio_minutos)
 
     for tipo in fuente.tipos_activos():
         rucs_extra: set[str] = set()

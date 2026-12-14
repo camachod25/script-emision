@@ -37,3 +37,8 @@ def test_numero_invalido():
 def test_secretos():
     s = Settings.from_env({**BASE, "CLAVE_FIRMA_1790011674001": "k1"})
     assert set(s.secretos()) == {"k1", "secreta"}
+
+
+def test_reenvio_minutos():
+    assert Settings.from_env(BASE).reenvio_minutos == 180
+    assert Settings.from_env({**BASE, "REENVIO_MINUTOS": "60"}).reenvio_minutos == 60

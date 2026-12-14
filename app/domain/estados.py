@@ -26,3 +26,5 @@ class CambioEstado:
     mensaje: str | None = None
     clave_acceso: str | None = None
     fecha_autorizacion: datetime | None = None
+    # solo para volver a PENDIENTE desde la consolidación: el ERP exige que el reclamo sea anterior a esta fecha
+    reclamado_antes_de: datetime | None = None

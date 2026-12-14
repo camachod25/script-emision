@@ -39,7 +39,7 @@ OPCIONALES: dict[str, frozenset[str]] = {
 ESCRITURAS: dict[str, frozenset[str]] = {
     "reclamar": frozenset({"pk_cliente", "fecha_proceso"}),
     "actualizar_estado": frozenset({
-        "pk_cliente", "estado", "mensaje", "clave_acceso", "fecha_autorizacion", "fecha_proceso",
+        "pk_cliente", "estado", "mensaje", "clave_acceso", "fecha_autorizacion", "fecha_proceso", "reclamado_antes_de",
     }),
 }
 

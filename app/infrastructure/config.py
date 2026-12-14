@@ -32,6 +32,7 @@ class Settings:
     log_level: str
     log_dir: Path
     log_retencion_dias: int
+    reenvio_minutos: int = 180
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
@@ -62,6 +63,7 @@ class Settings:
             log_level=log_level,
             log_dir=Path((env.get("LOG_DIR") or "/app/logs").strip()),
             log_retencion_dias=_numero(env, "LOG_RETENCION_DIAS", 30, int, minimo=0),
+            reenvio_minutos=_numero(env, "REENVIO_MINUTOS", 180, int),
         )
 
     def secretos(self) -> list[str]:

@@ -78,4 +78,5 @@ class SqlFuenteDocumentos:
             "clave_acceso": cambio.clave_acceso,
             "fecha_autorizacion": cambio.fecha_autorizacion,
             "fecha_proceso": cambio.fecha_proceso,
+            "reclamado_antes_de": cambio.reclamado_antes_de,
         })

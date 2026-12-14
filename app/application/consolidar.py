@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Callable
 
 from app.application.eventos import log_evento
@@ -39,7 +39,9 @@ class ConsolidarEmitidos:
         max_mensaje: int,
         reloj: Callable[[], datetime],
         logger: logging.Logger,
+        reenvio_minutos: int = 180,
     ) -> None:
+        self.reenvio_minutos = reenvio_minutos
         self.fuente = fuente
         self.api = api
         self.max_mensaje = max_mensaje
@@ -97,7 +99,9 @@ class ConsolidarEmitidos:
             if en_vuelo or not doc.pk_cliente:
                 return
             # con la clave: el SQL verifica que el documento sea de este ERP antes de devolverlo a PENDIENTE
-            cambio = CambioEstado(doc.pk_cliente, PENDIENTE, self._fecha, clave_acceso=doc.clave_acceso or None)
+            # y solo si se reclamó hace más de reenvio_minutos: otra ejecución puede tener su tarea todavía en cola
+            cambio = CambioEstado(doc.pk_cliente, PENDIENTE, self._fecha, clave_acceso=doc.clave_acceso or None,
+                                  reclamado_antes_de=self._fecha - timedelta(minutes=self.reenvio_minutos))
             if self._escribir(cambio, ctx, r):
                 r.devueltos_a_pendiente += 1
                 self._log(logging.INFO, "consolidar.reenvio",

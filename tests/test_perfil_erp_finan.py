@@ -47,3 +47,8 @@ def test_actualizar_estado_solo_documentos_propios():
     sql = PERFIL.sentencia(FACT, "actualizar_estado")
     assert "SUBSTR(:clave_acceso, 25, 15)" in sql and "SUBSTR(:clave_acceso, 11, 13)" in sql
     assert "FCA_ESTADO_ELECTRONICO IN ('EN_PROCESO', 'RECIBIDA', 'DEVUELTA')" in sql
+
+
+def test_vuelta_a_pendiente_por_antiguedad():
+    sql = PERFIL.sentencia(FACT, "actualizar_estado")
+    assert "FCA_FECHA_ULTIMO_ENVIO < CAST(:reclamado_antes_de AS DATE)" in sql
