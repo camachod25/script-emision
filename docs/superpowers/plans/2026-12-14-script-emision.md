@@ -46,11 +46,11 @@ secciones citadas como §N son de ese documento).
 2. Un `.sql` con literales tipo `TO_CHAR(f, 'HH24:MI:SS')` no debe confundirse con parámetros `:MI`/`:SS` al validar
    el contrato (Task 4).
 3. `consultar-emitidas` devuelve documentos de otro sistema del mismo RUC (sin `pk_cliente` o con uno que no existe en
-   el ERP): no se escriben ni se consolidan, solo advertencia (Task 8).
+   el ERP): no se escriben ni se consolidan, solo advertencia (Task 7).
 4. La API responde HTML o un body no JSON (proxy caído, 502): se trata como `ApiError` y no revienta la ejecución
    (Task 5).
 5. El mensaje del SRI supera `MAX_MENSAJE` o trae saltos de línea: se recorta antes de escribir y la línea del log
-   sigue siendo una sola (Tasks 2 y 8).
+   sigue siendo una sola (Tasks 2, 6 y 7).
 
 ---
 
@@ -294,10 +294,11 @@ def test_columna_sobrante_es_advertencia(tmp_path): ...
 def test_parametros_ignoran_literales():
     assert parametros_de("UPDATE t SET f = TO_DATE('10:20:30','HH24:MI:SS') WHERE id = :pk_cliente AND x::int = 1") == {"pk_cliente"}
 def test_punto_y_coma_final(tmp_path): ...  # "SELECT 1 AS ruc;\n" -> sentencia sin ";"
+def test_consulta_con_error_sql(tmp_path): ...  # tabla inexistente -> error que nombra el archivo y el mensaje de la BD, sin excepción
 ```
 
 - [ ] **Step 3: Run** `pytest tests/test_fuente_sql.py tests/test_contrato.py -v` — FAIL.
-- [ ] **Step 4: Implement** cargador, contrato y fuente. La validación de consultas ejecuta `SELECT * FROM (<sql>) q WHERE 1=0` (sin `AS`: Oracle no lo acepta) con `pks=["0"]` si la consulta usa `:pks`, y lee `result.keys()`.
+- [ ] **Step 4: Implement** cargador, contrato y fuente. La validación de consultas ejecuta `SELECT * FROM (<sql>) q WHERE 1=0` (sin `AS`: Oracle no lo acepta) con `pks=["0"]` si la consulta usa `:pks`, y lee `result.keys()`. Un error de la BD al conectar o al ejecutar una consulta se informa como error de validación (archivo + mensaje de la BD), nunca como excepción.
 - [ ] **Step 5: Run** los mismos tests — PASS.
 - [ ] **Step 6: Commit** — `git commit -m "feat: contrato SQL genérico y fuente de documentos con SQLAlchemy"`
 
@@ -315,7 +316,7 @@ def test_punto_y_coma_final(tmp_path): ...  # "SELECT 1 AS ruc;\n" -> sentencia 
   - `class ApiError(Exception)`: `__init__(mensaje: str, status: int | None = None)`.
   - `@dataclass(frozen=True) Rechazo(pk_cliente: str | None, error: str)`; `@dataclass(frozen=True) EstadoTarea(state: str, error: str | None)` (`state` ∈ `SUCCESS`, `FAILURE`, `TIMEOUT`); `@dataclass(frozen=True) DocumentoEmitido(clave_acceso: str, pk_cliente: str | None, estado_sri: str)`.
   - `class ApiEmision(Protocol)`: `recibir(tipo, ruc: str, documentos: list[dict]) -> list[Rechazo]`; `emitir(tipo, ruc, clave_firma: str, documentos: list[dict]) -> str` (task_id); `esperar_tarea(tipo, task_id: str) -> EstadoTarea`; `consultar_emitidas(tipo, ruc) -> list[DocumentoEmitido]`; `mensaje_sri(tipo, ruc, clave_acceso) -> str | None`; `fecha_autorizacion(tipo, clave_acceso) -> datetime | None`; `consolidar(tipo, ruc, clave_acceso) -> None`.
-- `HttpApiEmision(base_url: str, run_id: str, timeout: float, poll_segundos: float, poll_timeout: float, session: requests.Session | None = None, sleep=time.sleep, monotonic=time.monotonic, reintentos: int = 3)`; atributos `llamadas_ok: int`, `llamadas_fallidas: int`.
+- `HttpApiEmision(base_url: str, run_id: str, logger: logging.Logger, timeout: float, poll_segundos: float, poll_timeout: float, session: requests.Session | None = None, sleep=time.sleep, monotonic=time.monotonic, reintentos: int = 3)`; atributos `llamadas_ok: int`, `llamadas_fallidas: int`.
   - Rutas: `/api/emitidos/{tipo.url}/recibir|emitir|consultar-emitidas|consolidar` (POST JSON), `emitir/estado/{task_id}`, `listar?ruc=&clave_acceso=`, `xml?clave_acceso=` (GET). Lista del body con la clave `tipo.clave_lista`; en `consultar-emitidas` se lee `data.facturas` para todos los tipos.
   - `recibir`: `data.errors[].documento` → `Rechazo.pk_cliente` (texto o `None`), `.error`.
   - `esperar_tarea`: consulta cada `poll_segundos`; 202 sigue; `state == "SUCCESS"` → SUCCESS; `FAILURE`/500 → FAILURE con `data.error`; pasado `poll_timeout` → TIMEOUT.
