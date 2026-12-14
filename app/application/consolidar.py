@@ -114,8 +114,8 @@ class ConsolidarEmitidos:
             self._log(logging.WARNING, "consolidar.sin_documento", "Documento de la API sin pk_cliente", **ctx)
             return
 
-        mensaje = self._mensaje(ruc, doc, ctx)
-        fecha_aut = self._fecha_autorizacion(doc, ctx) if estado == "AUTORIZADO" else None
+        mensaje, mensaje_ok = self._mensaje(ruc, doc, ctx)
+        fecha_aut, fecha_ok = self._fecha_autorizacion(doc, ctx) if estado == "AUTORIZADO" else (None, True)
         cambio = CambioEstado(doc.pk_cliente, estado, self._fecha, mensaje=mensaje,
                               clave_acceso=doc.clave_acceso or None, fecha_autorizacion=fecha_aut)
         if not self._escribir(cambio, ctx, r):
@@ -133,7 +133,11 @@ class ConsolidarEmitidos:
         else:
             self._log(logging.INFO, "consolidar.estado", estado, **ctx)
 
-        if estado in ESTADOS_CONSOLIDABLES:
+        if estado in ESTADOS_CONSOLIDABLES and not (mensaje_ok and fecha_ok):
+            # consolidar lo sacaría de consultar-emitidas y el dato faltante no se completaría nunca
+            self._log(logging.WARNING, "consolidar.pospuesto",
+                      "Guardado sin mensaje o fecha de autorización: se consolida en la próxima pasada", **ctx)
+        elif estado in ESTADOS_CONSOLIDABLES:
             try:
                 self.api.consolidar(self._tipo, ruc, doc.clave_acceso)
                 r.consolidados += 1
@@ -158,21 +162,23 @@ class ConsolidarEmitidos:
             return False
         return True
 
-    def _mensaje(self, ruc: str, doc: DocumentoEmitido, ctx: dict) -> str | None:
+    def _mensaje(self, ruc: str, doc: DocumentoEmitido, ctx: dict) -> tuple[str | None, bool]:
+        """(mensaje, se_pudo_consultar)."""
         try:
             mensaje = self.api.mensaje_sri(self._tipo, ruc, doc.clave_acceso)
         except ApiError as exc:
             self._log(logging.WARNING, "consolidar.mensaje.error", f"No se pudo obtener el mensaje del SRI: {exc}", **ctx)
-            return None
-        return mensaje[: self.max_mensaje] if mensaje else None
+            return None, False
+        return (mensaje[: self.max_mensaje] if mensaje else None), True
 
-    def _fecha_autorizacion(self, doc: DocumentoEmitido, ctx: dict) -> datetime | None:
+    def _fecha_autorizacion(self, doc: DocumentoEmitido, ctx: dict) -> tuple[datetime | None, bool]:
+        """(fecha, se_pudo_consultar)."""
         try:
-            return self.api.fecha_autorizacion(self._tipo, doc.clave_acceso)
+            return self.api.fecha_autorizacion(self._tipo, doc.clave_acceso), True
         except ApiError as exc:
             self._log(logging.WARNING, "consolidar.fecha.error", f"No se pudo obtener la fecha de autorización: {exc}",
                       **ctx)
-            return None
+            return None, False
 
     def _log(self, nivel: int, evento: str, mensaje: str, exc_info: bool = False, **ctx) -> None:
         log_evento(self.logger, nivel, evento, mensaje, tipo=self._tipo.url, exc_info=exc_info, **ctx)

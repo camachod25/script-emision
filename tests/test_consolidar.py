@@ -123,11 +123,20 @@ def test_rucs_extra_se_suman(api):
     assert api.consolidados == [(RUC, "CA1")]
 
 
-def test_falla_fecha_autorizacion_escribe_sin_fecha(fuente, api):
+def test_falla_fecha_autorizacion_escribe_sin_fecha_y_no_consolida(fuente, api):
+    # consolidar sacaría el documento de consultar-emitidas y la fecha no se completaría nunca
     emitida(api, "AUTORIZADO")
     api.falla_fecha.add("CA1")
     caso(fuente, api).ejecutar(FACT)
-    assert fuente.cambios[0].fecha_autorizacion is None and api.consolidados == [(RUC, "CA1")]
+    assert fuente.cambios[0].estado == "AUTORIZADO" and fuente.cambios[0].fecha_autorizacion is None
+    assert api.consolidados == []
+
+
+def test_falla_mensaje_no_consolida(fuente, api):
+    emitida(api, "NO AUTORIZADO")
+    api.falla_mensaje.add("CA1")
+    caso(fuente, api).ejecutar(FACT)
+    assert fuente.cambios[0].estado == "NO AUTORIZADO" and api.consolidados == []
 
 
 def test_mensaje_recortado(fuente, api):

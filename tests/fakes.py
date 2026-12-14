@@ -93,6 +93,7 @@ class FakeApi:
         self.falla_consultar: set[str] = set()
         self.falla_consolidar: set[str] = set()
         self.falla_fecha: set[str] = set()
+        self.falla_mensaje: set[str] = set()
         self.consolidados: list[tuple[str, str]] = []
         self.escrito_al_consolidar: list[bool] = []
 
@@ -123,6 +124,8 @@ class FakeApi:
         return list(self.emitidas.get(ruc, []))
 
     def mensaje_sri(self, tipo, ruc, clave_acceso):
+        if clave_acceso in self.falla_mensaje:
+            raise ApiError("HTTP 502")
         return self.mensajes.get(clave_acceso)
 
     def fecha_autorizacion(self, tipo, clave_acceso):
