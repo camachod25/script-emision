@@ -51,3 +51,11 @@ def test_totales_opcionales():
     for k in ("importe_total", "total_sin_impuestos", "total_impuestos"):
         c.pop(k)
     assert validar_cuadre(_doc(c=c)) == []
+
+
+def test_linea_sin_impuesto():
+    d = det(impuesto_codigo=None, impuesto_codigo_porcentaje=None, impuesto_tarifa=None,
+            impuesto_base_imponible=None, impuesto_valor=None)
+    doc = _doc(d=[d])
+    assert doc.detalles[0]["impuestos"] == []
+    assert any("línea 1" in e and "impuesto" in e for e in validar_cuadre(doc))

@@ -98,7 +98,8 @@ def armar_documentos(
             linea["impuestos"] = []
             linea["_orden"] = numero
             lineas[pk][numero] = linea
-        linea["impuestos"].append(impuesto)
+        if any(v is not None for v in impuesto.values()):
+            linea["impuestos"].append(impuesto)
 
     pagos_por_pk: dict[str, list[dict]] = defaultdict(list)
     for fila in pagos:

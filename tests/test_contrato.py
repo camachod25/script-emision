@@ -75,3 +75,24 @@ def test_parametros_ignoran_literales():
 
 def test_punto_y_coma_final():
     assert not CargadorSql(PERFIL).sentencia(TIPOS["facturas"], "rucs_en_curso").endswith(";")
+
+
+def test_parametro_dentro_de_literal_se_detecta(perfil):
+    # SQLAlchemy toma ' :x' dentro de un literal como parámetro: fallaría en cada ejecución
+    a = _archivo(perfil, "actualizar_estado")
+    a.write_text(a.read_text().replace("MENSAJE = :mensaje", "MENSAJE = 'Ref: :x'"))
+    r = validar_contrato(crear_erp(), CargadorSql(perfil))
+    assert any("actualizar_estado.sql" in e and "'x'" in e for e in r.errores)
+
+
+def test_pk_solo_en_comentario_no_cuenta(perfil):
+    _archivo(perfil, "reclamar").write_text(
+        "UPDATE cab SET ESTADO_ELECTRONICO = 'EN_PROCESO', FECHA_ULTIMO_ENVIO = :fecha_proceso\n-- WHERE FCA_ID = :pk_cliente")
+    r = validar_contrato(crear_erp(), CargadorSql(perfil))
+    assert any("reclamar.sql" in e and "pk_cliente" in e for e in r.errores)
+
+
+def test_comentario_al_final_de_la_consulta(perfil):
+    a = _archivo(perfil, "pagos")
+    a.write_text(a.read_text() + "\n-- un solo pago por factura")
+    assert validar_contrato(crear_erp(), CargadorSql(perfil)).errores == []

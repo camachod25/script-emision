@@ -102,3 +102,19 @@ def test_configurar_logging_purga_y_registra(tmp_path):
 
 def test_enmascarar_url():
     assert "secreta" not in enmascarar_url("oracle+oracledb://u:secreta@h:1521/?service_name=X")
+
+
+def test_secreto_corto_no_deforma_palabras(tmp_path, capsys):
+    s = Settings.from_env({**BASE, "ERP_DB_URL": "oracle+oracledb://u:abc@h:1521/?service_name=X", "LOG_DIR": str(tmp_path)})
+    lg = configurar_logging(s, "r3")
+    log_evento(lg, logging.INFO, "x", "tabla abcdef y url u:abc@h")
+    salida = capsys.readouterr().out
+    assert "abcdef" in salida and "u:***@h" in salida
+
+
+def test_secreto_url_encoded(tmp_path, capsys):
+    s = Settings.from_env({**BASE, "ERP_DB_URL": "oracle+oracledb://u:p%40ss@h:1521/?service_name=X", "LOG_DIR": str(tmp_path)})
+    lg = configurar_logging(s, "r4")
+    log_evento(lg, logging.INFO, "x", "url cruda u:p%40ss@h y decodificada p@ss")
+    salida = capsys.readouterr().out
+    assert "p%40ss" not in salida and "p@ss" not in salida

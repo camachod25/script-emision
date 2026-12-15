@@ -11,11 +11,13 @@ from app.application.eventos import log_evento
 from app.application.ports import ApiEmision, ApiError, DocumentoEmitido, FuenteDocumentos
 from app.domain.estados import (
     API_PENDIENTE,
+    API_XML_GENERADO,
     ESTADOS_API_ESCRIBIBLES,
     ESTADOS_CONSOLIDABLES,
     PENDIENTE,
     CambioEstado,
 )
+from app.domain.texto import recortar_bytes
 from app.domain.tipos import TipoDocumento
 
 
@@ -107,8 +109,12 @@ class ConsolidarEmitidos:
                 self._log(logging.INFO, "consolidar.reenvio",
                           "La API no llegó a generar el XML: vuelve a PENDIENTE para reenviarse", **ctx)
             return
+        if estado == API_XML_GENERADO:
+            return  # la API lo envía sola al SRI
         if estado not in ESTADOS_API_ESCRIBIBLES:
-            return  # XML_GENERADO u otro intermedio: la API sigue sola
+            self._log(logging.WARNING, "consolidar.estado_desconocido",
+                      f"Estado de la API no previsto ({estado!r}): no se escribe ni se consolida", **ctx)
+            return
         if not doc.pk_cliente:
             r.sin_documento += 1
             self._log(logging.WARNING, "consolidar.sin_documento", "Documento de la API sin pk_cliente", **ctx)
@@ -169,7 +175,7 @@ class ConsolidarEmitidos:
         except ApiError as exc:
             self._log(logging.WARNING, "consolidar.mensaje.error", f"No se pudo obtener el mensaje del SRI: {exc}", **ctx)
             return None, False
-        return (mensaje[: self.max_mensaje] if mensaje else None), True
+        return (recortar_bytes(mensaje, self.max_mensaje) if mensaje else None), True
 
     def _fecha_autorizacion(self, doc: DocumentoEmitido, ctx: dict) -> tuple[datetime | None, bool]:
         """(fecha, se_pudo_consultar)."""

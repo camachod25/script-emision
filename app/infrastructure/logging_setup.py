@@ -8,6 +8,7 @@ import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
+from urllib.parse import quote
 
 from sqlalchemy.engine import make_url
 
@@ -93,11 +94,17 @@ class FiltroSecretos(logging.Filter):
 
     def __init__(self, secretos: list[str]) -> None:
         super().__init__()
-        self.secretos = sorted({s for s in secretos if s}, key=len, reverse=True)
+        variantes = {v for s in secretos if s for v in (s, quote(s, safe=""))}
+        # Solo como "palabra" completa: una contraseña corta no deforma otras palabras del log.
+        self._patrones = [
+            re.compile(rf"(?<![A-Za-z0-9]){re.escape(v)}(?![A-Za-z0-9])")
+            for v in sorted(variantes, key=len, reverse=True)
+        ]
+        self.secretos = sorted(variantes)
 
     def _limpiar(self, texto: str) -> str:
-        for s in self.secretos:
-            texto = texto.replace(s, "***")
+        for patron in self._patrones:
+            texto = patron.sub("***", texto)
         return texto
 
     def filter(self, record: logging.LogRecord) -> bool:

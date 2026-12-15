@@ -14,6 +14,7 @@ from app.domain.cuadre import validar_cuadre
 from app.domain.documento import Documento
 from app.domain.ensamblado import armar_documentos, clave_pk
 from app.domain.estados import ERROR_ENVIO, PENDIENTE, CambioEstado
+from app.domain.texto import recortar_bytes
 from app.domain.tipos import TipoDocumento
 
 
@@ -216,7 +217,7 @@ class EmitirPendientes:
 
     def _marcar(self, pk: str, estado: str, mensaje: str | None) -> bool:
         if mensaje is not None:
-            mensaje = mensaje[: self.max_mensaje]
+            mensaje = recortar_bytes(mensaje, self.max_mensaje)
         try:
             self.fuente.actualizar_estado(self._tipo, CambioEstado(pk, estado, self._fecha, mensaje=mensaje))
             return True

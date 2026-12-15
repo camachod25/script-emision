@@ -378,3 +378,10 @@ Prevalecen sobre lo escrito arriba.
    como números. Aun así conviene que el SQL entregue los códigos como texto con sus ceros (`LPAD`, `TO_CHAR`).
 6. **Oracle**: los parámetros que pueden llegar nulos y se combinan con columnas `DATE` se castean
    (`CAST(:fecha_autorizacion AS DATE)`): un bind nulo sin tipo llega como `VARCHAR2`.
+7. **Detalles corregidos después**:
+   - `MAX_MENSAJE` cuenta bytes UTF-8, no caracteres: `VARCHAR2(n)` de Oracle suele medirse en bytes.
+   - La validación del contrato ve los parámetros como SQLAlchemy (un `' :x'` dentro de un literal cuenta). Exige
+     `:pk_cliente` fuera de comentarios. Las consultas se ejecutan tal cual, sin envolverlas, para leer sus columnas.
+   - Los secretos se ocultan solo como palabra completa, y también en su forma URL-encoded.
+   - Un estado de la API no previsto (p. ej. `ERROR`) se registra como advertencia y no se escribe.
+   - Una línea sin impuesto no se envía: queda en `ERROR_ENVIO` por el cuadre.

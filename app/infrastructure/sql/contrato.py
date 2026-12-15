@@ -34,13 +34,17 @@ ESCRITURAS: dict[str, frozenset[str]] = {
 
 OBLIGATORIOS = frozenset({"pendientes", "detalles", "pagos", "reclamar", "actualizar_estado", "rucs_en_curso"})
 
-_LITERAL = re.compile(r"'(?:[^']|'')*'")
-_PARAMETRO = re.compile(r"(?<![:\w]):([A-Za-z_]\w*)")
+_LITERAL_O_COMENTARIO = re.compile(r"('(?:[^']|'')*')|(--[^\n]*)|(/\*.*?\*/)", re.DOTALL)
 
 
 def parametros_de(sql: str) -> set[str]:
-    """Nombres :param del SQL, sin contar literales de texto ni casts ::tipo."""
-    return set(_PARAMETRO.findall(_LITERAL.sub("''", sql)))
+    """Parámetros :nombre tal como los ve SQLAlchemy al ejecutar (incluye los de comentarios y literales con ' :x')."""
+    return set(text(sql).compile().params)
+
+
+def sin_comentarios(sql: str) -> str:
+    """Quita comentarios -- y /* */ respetando los literales de texto."""
+    return _LITERAL_O_COMENTARIO.sub(lambda m: m.group(1) or " ", sql)
 
 
 def usa_pks(sql: str) -> bool:
@@ -90,16 +94,19 @@ def _validar_escritura(archivo: str, nombre: str, sql: str, r: ResultadoValidaci
         r.errores.append(
             f"{archivo}: parámetros desconocidos {sorted(desconocidos)}; permitidos: {sorted(ESCRITURAS[nombre])}"
         )
-    if "pk_cliente" not in usados:
-        r.errores.append(f"{archivo}: debe usar el parámetro :pk_cliente")
+    if "pk_cliente" not in parametros_de(sin_comentarios(sql)):
+        r.errores.append(f"{archivo}: debe usar el parámetro :pk_cliente (fuera de comentarios)")
 
 
 def _validar_consulta(engine: Engine, archivo: str, nombre: str, sql: str, r: ResultadoValidacion) -> None:
-    envuelta = f"SELECT * FROM ({sql}) q WHERE 1=0"
+    # Se ejecuta la consulta tal cual (sin envolverla: un "-- comentario" final o un ORDER BY en subconsulta romperían
+    # el envoltorio en algunos motores) y solo se leen los nombres de columna, sin traer filas.
     params = {"pks": ["0"]} if usa_pks(sql) else {}
     try:
         with engine.connect() as cx:
-            columnas = {c.lower() for c in cx.execute(preparar(envuelta), params).keys()}
+            resultado = cx.execute(preparar(sql), params)
+            columnas = {c.lower() for c in resultado.keys()}
+            resultado.close()
     except Exception as exc:
         r.errores.append(f"{archivo}: error al ejecutar la consulta: {_primera_linea(exc)}")
         return

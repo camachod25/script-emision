@@ -44,7 +44,11 @@ def validar_cuadre(doc: Documento) -> list[str]:
                 f"y precio_total_sin_impuestos = {sin_imp:.2f}"
             )
         suma_sin_impuestos += sin_imp
+        if not linea.get("impuestos"):
+            errores.append(f"línea {i}: no tiene impuesto (código de impuesto vacío)")
         for imp in linea.get("impuestos") or []:
+            if imp.get("codigo") is None:
+                errores.append(f"línea {i}: impuesto sin código")
             base = _d(imp.get("base_imponible"))
             if _difiere(base, sin_imp):
                 errores.append(

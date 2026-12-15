@@ -144,3 +144,18 @@ def test_mensaje_recortado(fuente, api):
     api.mensajes["CA1"] = "y" * 5000
     caso(fuente, api, max_mensaje=100).ejecutar(FACT)
     assert len(fuente.cambios[0].mensaje) == 100
+
+
+def test_mensaje_recortado_por_bytes(fuente, api):
+    emitida(api, "NO AUTORIZADO")
+    api.mensajes["CA1"] = "é" * 3000
+    caso(fuente, api, max_mensaje=4000).ejecutar(FACT)
+    assert len(fuente.cambios[0].mensaje.encode("utf-8")) <= 4000
+
+
+def test_estado_desconocido_se_registra(fuente, api, caplog):
+    emitida(api, "ERROR")
+    with caplog.at_level(logging.WARNING, logger="test_consolidar"):
+        caso(fuente, api).ejecutar(FACT)
+    assert fuente.cambios == [] and api.consolidados == []
+    assert any(getattr(x, "evento", "") == "consolidar.estado_desconocido" for x in caplog.records)

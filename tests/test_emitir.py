@@ -163,3 +163,9 @@ def test_falla_ambigua_de_emitir_queda_en_proceso(fuente, api):
     r = caso(fuente, api).ejecutar(FACT)
     assert all(fuente.estado(pk) == "EN_PROCESO" for pk in "123")
     assert r.rucs_en_vuelo == {RUC} and r.devueltas_a_pendiente == 0
+
+
+def test_mensaje_recortado_por_bytes(fuente, api):
+    api.rechazos["1"] = "ñ" * 3000
+    caso(fuente, api, max_mensaje=4000).ejecutar(FACT)
+    assert len(fuente.cambios[0].mensaje.encode("utf-8")) <= 4000
