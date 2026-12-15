@@ -1,0 +1,14 @@
+# Crontab de script-emision. Reemplazar los placeholders:
+#   <RUTA_ENV>            archivo .env con la conexión al ERP y las claves de firma
+#   <RUTA_LOGS>           carpeta del host para los logs diarios (crearla antes)
+#   <RED_STACK_EMISION>   red de Docker del stack facturacion-electronica-emision (docker network ls),
+#                         con API_URL=http://web:5000 en el .env
+# Imagen construida en el servidor con: docker build -t script-emision .
+#
+# El intervalo debe ser mayor que POLL_TIMEOUT_SEGUNDOS (900 s por defecto). Si dos ejecuciones se cruzan no se
+# duplican envíos (cada documento se reclama antes de enviarlo), pero se desperdicia trabajo.
+#
+# Alternativa sin red compartida: reemplazar --network por --add-host=host.docker.internal:host-gateway
+# y usar API_URL=http://host.docker.internal:5000.
+
+*/20 * * * * docker run --rm --env-file <RUTA_ENV> -v <RUTA_LOGS>:/app/logs --network <RED_STACK_EMISION> script-emision procesar >> <RUTA_LOGS>/cron.log 2>&1

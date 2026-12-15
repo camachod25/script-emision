@@ -350,3 +350,38 @@ Server). `crontab.example` con `docker run --rm --env-file … -v <RUTA_LOGS>:/a
 
 Nombres internos de clases y módulos, la librería de CLI (`argparse` alcanza), el formato exacto de logs, cómo se
 parsea `fechaAutorizacion` del XML (verificar el formato real que devuelve `GET xml`) y la forma de reintentos HTTP.
+
+## 13. Enmiendas tras la revisión de la rama (2026-12-14)
+
+Prevalecen sobre lo escrito arriba.
+
+1. **`actualizar_estado` solo toca documentos propios** (§6.3). `consultar-emitidas` puede devolver documentos de
+   otro sistema del mismo RUC con el mismo `pk_cliente`. El SQL debe:
+   - si llega `:clave_acceso`, comprobar que pertenece al documento (en ERP_FINAN: RUC en las posiciones 11-23 y
+     serie + secuencial en las 25-39 de la clave);
+   - afectar solo documentos en `EN_PROCESO`, `RECIBIDA` o `DEVUELTA`, o que repiten exactamente el mismo estado y la
+     misma clave (reintento tras un `consolidar` fallido);
+   - con `:reclamado_antes_de` no nulo, afectar solo si el reclamo es anterior a esa fecha.
+   Si no afecta filas, el script lo registra como `consolidar.sin_documento` y no consolida.
+2. **Nuevo parámetro `:reclamado_antes_de`** en `actualizar_estado`. Solo se usa al devolver a `PENDIENTE` un
+   documento que la API sigue teniendo `PENDIENTE`: `fecha_proceso − REENVIO_MINUTOS` (por defecto 180). Así una
+   ejecución no reenvía lo que otra tiene todavía en la cola de Celery. Esa vuelta también lleva la clave de acceso.
+3. **`emitir` no es idempotente**: solo se reintenta si no se llegó a conectar. Un 5xx o un timeout de lectura son
+   ambiguos (la tarea pudo encolarse): los documentos quedan `EN_PROCESO`, el RUC se trata como "en vuelo" y decide
+   la consolidación.
+4. **No se consolida** un `AUTORIZADO` / `NO AUTORIZADO` si falló la consulta de la fecha de autorización o del
+   mensaje del SRI: se guarda el estado y se consolida en la próxima pasada (consolidar lo sacaría de
+   `consultar-emitidas` y el dato no se completaría nunca).
+5. **Solo las columnas del contrato van al payload** (§6.2): las demás se ignoran de verdad. Los códigos (`estab`,
+   `forma_pago`, `codigo_principal`, `id_comprador`, `valor` de info adicional…) se envían como texto aunque la
+   columna sea numérica; `ambiente`, `tipo_emision`, `codigo`, `codigo_porcentaje` y `plazo` como enteros; los montos
+   como números. Aun así conviene que el SQL entregue los códigos como texto con sus ceros (`LPAD`, `TO_CHAR`).
+6. **Oracle**: los parámetros que pueden llegar nulos y se combinan con columnas `DATE` se castean
+   (`CAST(:fecha_autorizacion AS DATE)`): un bind nulo sin tipo llega como `VARCHAR2`.
+7. **Detalles corregidos después**:
+   - `MAX_MENSAJE` cuenta bytes UTF-8, no caracteres: `VARCHAR2(n)` de Oracle suele medirse en bytes.
+   - La validación del contrato ve los parámetros como SQLAlchemy (un `' :x'` dentro de un literal cuenta). Exige
+     `:pk_cliente` fuera de comentarios. Las consultas se ejecutan tal cual, sin envolverlas, para leer sus columnas.
+   - Los secretos se ocultan solo como palabra completa, y también en su forma URL-encoded.
+   - Un estado de la API no previsto (p. ej. `ERROR`) se registra como advertencia y no se escribe.
+   - Una línea sin impuesto no se envía: queda en `ERROR_ENVIO` por el cuadre.

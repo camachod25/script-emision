@@ -1,0 +1,2 @@
+SELECT FCA_ID AS pk_cliente, 'Observacion' AS nombre, OBSERVACION AS valor
+FROM cab WHERE FCA_ID IN :pks AND OBSERVACION IS NOT NULL
