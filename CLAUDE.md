@@ -64,9 +64,10 @@ La fuente de verdad es el repo hermano: `README.md`, `docs/emision-y-logs.md`, l
   | Retención | `retenciones` | `retenciones` |
   | Guía de remisión | `guias-remision` | `guias_remision` |
 
-- **Emitir** (asíncrono): `POST emitir` con `{"ruc", "clave_firma", "<clave lista>": [...]}` → 202 + `task_id`;
+- **Emitir** (asíncrono): `POST emitir` con `{"ruc", "clave_firma"?, "<clave lista>": [...]}` → 202 + `task_id`;
   seguimiento con `GET emitir/estado/<task_id>`. La API recibe, genera XML, firma, envía al SRI, autoriza y envía el
-  correo. La clave de la firma solo la tiene quien llama: la API no la guarda.
+  correo. `clave_firma` sale de `CLAVE_FIRMA_<ruc>` si está configurada; si no, se omite y la API usa la clave
+  guardada de la empresa (`PUT /api/empresas/<ruc>/firma` con `"guardar_clave": true`; sin ella, 400).
 - **Consolidación**: `POST consultar-emitidas` con `{"ruc"}` devuelve los documentos con consolidación pendiente
   (`P`) como `{clave_acceso, pk_cliente, estado_sri}` (el campo de la lista se llama `facturas` en todos los tipos,
   por razones históricas). `pk_cliente` es la llave del documento en la BD del cliente: enviarla al emitir es lo que

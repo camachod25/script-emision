@@ -80,7 +80,7 @@ class EmitirPendientes:
 
         if reclamadas:
             documentos = self._armar(reclamadas, r)
-            for ruc, docs in self._por_ruc(documentos, r).items():
+            for ruc, docs in self._por_ruc(documentos).items():
                 self._emitir_ruc(ruc, docs, r)
 
         self._log(
@@ -119,20 +119,11 @@ class EmitirPendientes:
                 validos.append(doc)
         return validos
 
-    def _por_ruc(self, documentos: list[Documento], r: ResumenEmision) -> dict[str, list[Documento]]:
+    def _por_ruc(self, documentos: list[Documento]) -> dict[str, list[Documento]]:
         grupos: dict[str, list[Documento]] = defaultdict(list)
         for doc in documentos:
             grupos[doc.ruc].append(doc)
-        con_clave = {}
-        for ruc, docs in grupos.items():
-            if self.claves_firma.get(ruc):
-                con_clave[ruc] = docs
-                continue
-            self._log(logging.WARNING, "emitir.sin_clave_firma",
-                      f"No hay CLAVE_FIRMA_{ruc} configurada: {len(docs)} documento(s) vuelven a PENDIENTE", ruc=ruc)
-            for doc in docs:
-                self._volver_a_pendiente(doc.pk_cliente, r)
-        return con_clave
+        return grupos
 
     def _emitir_ruc(self, ruc: str, documentos: list[Documento], r: ResumenEmision) -> None:
         for i in range(0, len(documentos), self.lote_emision):
@@ -174,7 +165,8 @@ class EmitirPendientes:
             return
 
         try:
-            task_id = self.api.emitir(self._tipo, ruc, self.claves_firma[ruc], list(aceptados.values()))
+            # Sin CLAVE_FIRMA_<ruc> se omite clave_firma y la API usa la clave guardada de la empresa
+            task_id = self.api.emitir(self._tipo, ruc, self.claves_firma.get(ruc) or None, list(aceptados.values()))
         except ApiError as exc:
             if exc.ambiguo:
                 # la API pudo haber encolado la tarea: quedan EN_PROCESO y la consolidación decide
@@ -190,7 +182,7 @@ class EmitirPendientes:
             return
         r.enviadas += len(aceptados)
         self._log(logging.INFO, "emitir.lote", f"Lote enviado: {len(aceptados)} documento(s)",
-                  ruc=ruc, lote=numero, task_id=task_id)
+                  ruc=ruc, lote=numero, task_id=task_id, origen_clave="env" if self.claves_firma.get(ruc) else "api")
 
         try:
             estado = self.api.esperar_tarea(self._tipo, task_id)

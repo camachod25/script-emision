@@ -77,6 +77,12 @@ def test_emitir_devuelve_task_id(api, rsps):
     assert json.loads(rsps.calls[0].request.body) == {"ruc": RUC, "clave_firma": "k1", "facturas": [{"pk_cliente": "1"}]}
 
 
+def test_emitir_sin_clave_no_envia_clave_firma(api, rsps):
+    rsps.post(f"{BASE}/emitir", json=ok({"task_id": "t-2"}), status=202)
+    assert api.emitir(FACT, RUC, None, [{"pk_cliente": "1"}]) == "t-2"
+    assert json.loads(rsps.calls[0].request.body) == {"ruc": RUC, "facturas": [{"pk_cliente": "1"}]}
+
+
 def test_esperar_tarea_hasta_success(api, rsps, reloj):
     url = f"{BASE}/emitir/estado/t-1"
     rsps.get(url, json=ok({"state": "PENDING"}), status=202)
