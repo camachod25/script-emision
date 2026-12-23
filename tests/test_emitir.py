@@ -77,10 +77,17 @@ def test_rechazo_sin_documento_no_rompe(fuente, api):
     assert api.emitidos == [(RUC, "k1", ["1", "2", "3"])] and r.rechazadas == 0
 
 
-def test_sin_clave_firma_vuelve_a_pendiente(fuente, api):
+def test_sin_clave_firma_usa_la_guardada_en_la_api(fuente, api):
     r = caso(fuente, api, claves={}).ejecutar(FACT)
-    assert all(fuente.estado(pk) == "PENDIENTE" for pk in "123")
-    assert api.recibidos == [] and r.devueltas_a_pendiente == 3
+    assert api.recibidos == [(RUC, ["1", "2", "3"])]
+    assert api.emitidos == [(RUC, None, ["1", "2", "3"])]
+    assert all(fuente.estado(pk) == "EN_PROCESO" for pk in "123") and r.enviadas == 3
+
+
+def test_api_sin_clave_guardada_vuelve_a_pendiente(fuente, api):
+    api.falla_emitir = ApiError("No hay clave guardada para la firma", ambiguo=False)
+    r = caso(fuente, api, claves={}).ejecutar(FACT)
+    assert all(fuente.estado(pk) == "PENDIENTE" for pk in "123") and r.devueltas_a_pendiente == 3
 
 
 def test_falla_recibir_vuelve_a_pendiente(fuente, api):

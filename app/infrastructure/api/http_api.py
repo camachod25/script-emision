@@ -62,8 +62,10 @@ class HttpApiEmision:
             rechazos.append(Rechazo(str(pk) if pk not in (None, "") else None, str(e.get("error") or "")))
         return rechazos
 
-    def emitir(self, tipo: TipoDocumento, ruc: str, clave_firma: str, documentos: list[dict]) -> str:
-        body = {"ruc": ruc, "clave_firma": clave_firma, tipo.clave_lista: documentos}
+    def emitir(self, tipo: TipoDocumento, ruc: str, clave_firma: str | None, documentos: list[dict]) -> str:
+        body: dict = {"ruc": ruc, tipo.clave_lista: documentos}
+        if clave_firma:  # sin clave, la API usa la guardada de la empresa
+            body["clave_firma"] = clave_firma
         # No idempotente: solo se reintenta si no se llegó a conectar (la tarea podría encolarse dos veces)
         task_id = self._data(self._llamar("POST", tipo, "emitir", idempotente=False, json=body)).get("task_id")
         if not task_id:

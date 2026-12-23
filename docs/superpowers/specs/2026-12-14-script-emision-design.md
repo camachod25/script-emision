@@ -40,7 +40,8 @@ primer cliente es Oracle (`ERP_FINAN`).
   "error": "..."}]` por factura rechazada; las aceptadas quedan en la API como `PENDIENTE`. Re-recibir una factura ya
   existente la vuelve a `PENDIENTE` y regenera el XML (incluso si ya estaba autorizada): **nunca re-enviar una
   factura que la API ya procesó**.
-- `POST .../emitir` `{"ruc", "clave_firma", "facturas"}` → 202 `task_id`. La tarea re-recibe la lista y luego crea
+- `POST .../emitir` `{"ruc", "clave_firma"?, "facturas"}` → 202 `task_id` (sin `clave_firma`, la API usa la clave
+  guardada de la empresa). La tarea re-recibe la lista y luego crea
   XML, envía, autoriza y manda el correo para **todas** las pendientes de esa empresa. Su resultado
   (`GET emitir/estado/<task_id>`: `state` `PENDING|STARTED|RETRY|SUCCESS|FAILURE`) **no** informa errores por
   documento.
@@ -100,8 +101,9 @@ Por cada tipo de comprobante configurado (hoy: facturas):
    cruzan y deja la marca hecha **antes** de llamar a la API. Commit.
 3. Cargar las listas hijas (`detalles.sql`, `pagos.sql`, `info_adicional.sql`) en lotes de ≤ 1000 `pk_cliente`.
 4. Armar el payload y **validar el cuadre** (§6.4). Las que no cuadran → `ERROR_ENVIO` con el motivo; no se envían.
-5. Agrupar por `ruc`. Sin `clave_firma` configurada para ese RUC → devolver a `PENDIENTE` y registrar el error
-   (problema de configuración, no de datos).
+5. Agrupar por `ruc`. Con `CLAVE_FIRMA_<ruc>` configurada se envía como `clave_firma`; sin ella se omite y la API
+   usa la clave guardada de la empresa. Si la empresa no tiene clave guardada, `emitir` responde 400 y el lote vuelve
+   a `PENDIENTE` (problema de configuración, no de datos).
 6. Por RUC, en lotes de `LOTE_EMISION` (por defecto 50):
    1. `recibir` (síncrono). Cada error → `ERROR_ENVIO` con `error` como mensaje.
    2. `emitir` con las aceptadas. Si la llamada falla → las aceptadas vuelven a `PENDIENTE` (aún no hay XML en la
