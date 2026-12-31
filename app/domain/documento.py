@@ -18,6 +18,7 @@ class Documento:
     detalles: list[dict] = field(default_factory=list)
     pagos: list[dict] = field(default_factory=list)
     info_adicional: list[dict] = field(default_factory=list)
+    lleva_pagos: bool = True
 
     def to_payload(self) -> dict:
         payload = {
@@ -25,9 +26,10 @@ class Documento:
             "pk_cliente": self.pk_cliente,
             "estado_consolidacion": ESTADO_CONSOLIDACION_PENDIENTE,
             "detalles": self.detalles,
-            "pagos": self.pagos,
             "info_adicional": self.info_adicional,
         }
+        if self.lleva_pagos:
+            payload["pagos"] = self.pagos
         return _a_json(payload)
 
 

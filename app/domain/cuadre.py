@@ -29,7 +29,7 @@ def validar_cuadre(doc: Documento) -> list[str]:
     errores: list[str] = []
     if not doc.detalles:
         errores.append("el documento no tiene líneas de detalle")
-    if not doc.pagos:
+    if doc.lleva_pagos and not doc.pagos:
         errores.append("el documento no tiene pagos")
 
     suma_sin_impuestos = _CERO
@@ -72,7 +72,7 @@ def validar_cuadre(doc: Documento) -> list[str]:
             if _difiere(totales["importe_total"], calculado):
                 errores.append(f"importe_total = {totales['importe_total']:.2f} y calculado = {calculado:.2f}")
 
-    if doc.pagos and "importe_total" in totales:
+    if doc.lleva_pagos and doc.pagos and "importe_total" in totales:
         suma_pagos = sum((_d(p.get("total")) for p in doc.pagos), _CERO)
         if _difiere(suma_pagos, totales["importe_total"]):
             errores.append(f"suma de pagos = {suma_pagos:.2f} e importe_total = {totales['importe_total']:.2f}")

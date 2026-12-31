@@ -105,7 +105,7 @@ class EmitirPendientes:
             return []
 
         validos = []
-        for doc in armar_documentos(cabeceras, detalles, pagos, info):
+        for doc in armar_documentos(cabeceras, detalles, pagos, info, self._tipo):
             errores = validar_cuadre(doc)
             if not doc.ruc:
                 errores.insert(0, "el documento no tiene ruc del emisor")

@@ -51,6 +51,8 @@ class SqlFuenteDocumentos:
         return self._por_lotes(tipo, "detalles", pks)
 
     def pagos(self, tipo: TipoDocumento, pks: list[str]) -> list[dict]:
+        if not tipo.lleva_pagos:
+            return []
         return self._por_lotes(tipo, "pagos", pks)
 
     def info_adicional(self, tipo: TipoDocumento, pks: list[str]) -> list[dict]:
