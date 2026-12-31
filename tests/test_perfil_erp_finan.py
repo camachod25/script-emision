@@ -83,3 +83,8 @@ def test_notas_credito_escrituras():
 
 def test_notas_credito_observacion_recortada_al_limite_de_la_api():
     assert "SUBSTR(c.NCC_OBSERVACION, 1, 300)" in PERFIL.sentencia(NC, "info_adicional")
+
+
+def test_facturas_textos_recortados_al_limite_de_la_api():
+    assert "SUBSTR(c.CLI_DIRECCION, 1, 300)" in PERFIL.sentencia(FACT, "pendientes")
+    assert "SUBSTR(c.FCA_OBSERVACION, 1, 300)" in PERFIL.sentencia(FACT, "info_adicional")

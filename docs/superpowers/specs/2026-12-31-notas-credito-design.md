@@ -25,6 +25,8 @@ estados y protecciones que las facturas.
   `actualizar_estado`, `rucs_en_curso`, sobre columnas `NCC_*` / `NCD_*`, con las mismas condiciones que facturas.
 - `propina` no se selecciona: `NCC_TOTAL = NCC_SUBTOTAL + NCC_IMPUESTO` y `valorModificacion` de la API la excluyen.
 - `direccion_comprador` se recorta a 300 caracteres (el ERP admite 500; la API, 300).
+- La observación también se recorta a 300 (el ERP admite 1000). Tras la revisión, el mismo recorte de dirección y
+  observación se aplicó al perfil de facturas.
 - Factura de origen: `pendientes` solo devuelve notas cuya factura (`FCA_ID_ORIGEN`) tiene
   `FCA_ESTADO_ELECTRONICO = 'AUTORIZADO'`. Las demás siguen `PENDIENTE` hasta una ejecución posterior.
   Consecuencia aceptada: si la factura nunca figura `AUTORIZADO` en el ERP, su nota no sale.
