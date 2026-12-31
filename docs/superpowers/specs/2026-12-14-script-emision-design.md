@@ -23,7 +23,8 @@ primer cliente es Oracle (`ERP_FINAN`).
 - Diseño por tipo de comprobante como dato, para sumar notas de crédito, retenciones, etc. sin tocar el flujo.
 
 **No-objetivos (por ahora)**
-- Otros tipos de comprobante distintos de factura (el diseño los permite, no se implementan).
+- Otros tipos de comprobante distintos de factura (el diseño los permite, no se implementan). Las notas de crédito se
+  agregaron después: ver `2026-12-31-notas-credito-design.md`.
 - Reintentar automáticamente las facturas en `ERROR_ENVIO` (las corrige una persona y las vuelve a `PENDIENTE`).
 - Anulaciones, reenvío de correos, descarga o almacenamiento del XML/RIDE en el ERP.
 - Configurar empresas, firmas o puntos de emisión en la API (se asume hecho).
@@ -144,7 +145,7 @@ sql/<perfil>/                       ← SQL_DIR apunta aquí (montado en el cont
   facturas/
     pendientes.sql                  obligatorio
     detalles.sql                    obligatorio
-    pagos.sql                       obligatorio
+    pagos.sql                       obligatorio (no se usa en notas-credito)
     info_adicional.sql              opcional
     reclamar.sql                    obligatorio
     actualizar_estado.sql           obligatorio
@@ -170,6 +171,9 @@ existe. Cada archivo contiene **una** sentencia, sin `;` final. Las columnas se 
 | `direccion_comprador`, `telefono_comprador`, `correo_comprador` | no | igual |
 | `propina`, `moneda`, `guia_remision` | no | igual |
 | `total_sin_impuestos`, `total_descuento`, `total_impuestos`, `importe_total` | no | **no se envían**: solo para validar el cuadre |
+
+En `notas-credito` también son obligatorias `cod_doc_modificado`, `num_doc_modificado`, `fecha_emision_doc_sustento` y
+`motivo` (van al payload igual).
 
 Cualquier otra columna se ignora con una advertencia única al arrancar.
 
@@ -212,7 +216,8 @@ Los textos se recortan al tamaño que indique `MAX_MENSAJE` (por defecto 4000) a
   columna. Los parámetros de las escrituras se validan contra los nombres `:param` del texto.
 - Cuadre (tolerancia 0.01): por línea `cantidad × precio_unitario − descuento = precio_total_sin_impuestos`;
   `Σ impuestos de la línea` con base = `precio_total_sin_impuestos`; si vienen los totales de cabecera, que cuadren
-  con la suma de líneas y que `Σ pagos = importe_total`. Documento sin líneas o sin pagos → `ERROR_ENVIO`.
+  con la suma de líneas y que `Σ pagos = importe_total`. Documento sin líneas o sin pagos → `ERROR_ENVIO`
+  (los pagos no se revisan en notas de crédito).
 
 ### 6.5 SQL del primer cliente: `sql/erp_finan_oracle/facturas/`
 

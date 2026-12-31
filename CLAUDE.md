@@ -83,7 +83,8 @@ Diseño completo en `docs/superpowers/specs/2026-12-14-script-emision-design.md`
 Clean Architecture en `app/`, dependencias hacia adentro (`infrastructure → application → domain`):
 
 - `domain`: `Documento`, ensamblado genérico de filas → payload (`ensamblado.py`), cuadre de montos, estados y
-  `TIPOS` (los seis comprobantes como dato: url + clave de lista; no hay un caso de uso por tipo).
+  `TIPOS` (los seis comprobantes como dato: url, clave de lista, `campos_extra` de cabecera y `lleva_pagos`; no hay un
+  caso de uso por tipo).
 - `application`: `EmitirPendientes`, `ConsolidarEmitidos`, puertos `FuenteDocumentos` y `ApiEmision`, `log_evento`.
 - `infrastructure`: `sql/` (cargador, contrato, `SqlFuenteDocumentos` con SQLAlchemy `text()`), `api/http_api.py`,
   `config.py` (solo variables de entorno, ver `.env.example`), `logging_setup.py`.
@@ -93,9 +94,11 @@ Clean Architecture en `app/`, dependencias hacia adentro (`infrastructure → ap
 (`pendientes`, `detalles`, `pagos`, `info_adicional`, `reclamar`, `actualizar_estado`, `rucs_en_curso`), que
 devuelven columnas con los nombres del contrato (`app/infrastructure/sql/contrato.py`) y reciben parámetros con
 nombre. Un cliente o motor nuevo = otra carpeta en `sql/` + otra `ERP_DB_URL` (+ su driver). El perfil del primer
-cliente es `sql/erp_finan_oracle/`; las pruebas usan `tests/sql_sqlite/` sobre SQLite.
+cliente es `sql/erp_finan_oracle/`; las pruebas usan `tests/sql_sqlite/` y `tests/sql_sqlite_notas/` sobre SQLite.
 
 Reglas que no se deben romper:
+- Notas de crédito: sin pagos ni `propina`, y solo se emiten si su factura de origen está `AUTORIZADO` en el ERP; las
+  demás siguen `PENDIENTE` (ver `docs/superpowers/specs/2026-12-31-notas-credito-design.md`).
 - Estados del ERP: `PENDIENTE → EN_PROCESO` (reclamado con `UPDATE ... WHERE estado = 'PENDIENTE'` **antes** de
   llamar a la API) → `ERROR_ENVIO` o el estado de la API tal cual. `PENDIENTE`/`XML_GENERADO` de la API nunca se
   escriben en el ERP.

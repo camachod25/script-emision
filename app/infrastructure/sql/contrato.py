@@ -9,6 +9,7 @@ from sqlalchemy import bindparam, text
 from sqlalchemy.engine import Engine
 
 from app.domain import campos
+from app.domain.tipos import TipoDocumento
 from app.infrastructure.sql.cargador import CargadorSql
 
 CONSULTAS: dict[str, frozenset[str]] = {
@@ -33,6 +34,19 @@ ESCRITURAS: dict[str, frozenset[str]] = {
 }
 
 OBLIGATORIOS = frozenset({"pendientes", "detalles", "pagos", "reclamar", "actualizar_estado", "rucs_en_curso"})
+
+
+def consultas_de(tipo: TipoDocumento) -> dict[str, frozenset[str]]:
+    """Consultas del tipo y sus columnas obligatorias."""
+    consultas = {n: c for n, c in CONSULTAS.items() if n != "pagos" or tipo.lleva_pagos}
+    consultas["pendientes"] |= tipo.campos_extra
+    return consultas
+
+
+def obligatorios_de(tipo: TipoDocumento) -> frozenset[str]:
+    """Archivos .sql que debe tener la carpeta del tipo."""
+    return OBLIGATORIOS if tipo.lleva_pagos else OBLIGATORIOS - {"pagos"}
+
 
 _LITERAL_O_COMENTARIO = re.compile(r"('(?:[^']|'')*')|(--[^\n]*)|(/\*.*?\*/)", re.DOTALL)
 
@@ -73,17 +87,18 @@ def validar_contrato(engine: Engine, cargador: CargadorSql) -> ResultadoValidaci
         return r
 
     for tipo in tipos:
-        for nombre in sorted(OBLIGATORIOS | {"info_adicional"}):
+        consultas, obligatorios = consultas_de(tipo), obligatorios_de(tipo)
+        for nombre in sorted(obligatorios | {"info_adicional"}):
             archivo = f"{tipo.url}/{nombre}.sql"
             sql = cargador.sentencia(tipo, nombre)
             if sql is None:
-                if nombre in OBLIGATORIOS:
+                if nombre in obligatorios:
                     r.errores.append(f"{archivo}: falta el archivo (o está vacío)")
                 continue
             if nombre in ESCRITURAS:
                 _validar_escritura(archivo, nombre, sql, r)
             else:
-                _validar_consulta(engine, archivo, nombre, sql, r)
+                _validar_consulta(engine, archivo, nombre, sql, consultas[nombre], r)
     return r
 
 
@@ -98,7 +113,9 @@ def _validar_escritura(archivo: str, nombre: str, sql: str, r: ResultadoValidaci
         r.errores.append(f"{archivo}: debe usar el parámetro :pk_cliente (fuera de comentarios)")
 
 
-def _validar_consulta(engine: Engine, archivo: str, nombre: str, sql: str, r: ResultadoValidacion) -> None:
+def _validar_consulta(
+    engine: Engine, archivo: str, nombre: str, sql: str, obligatorias: frozenset[str], r: ResultadoValidacion
+) -> None:
     # Se ejecuta la consulta tal cual (sin envolverla: un "-- comentario" final o un ORDER BY en subconsulta romperían
     # el envoltorio en algunos motores) y solo se leen los nombres de columna, sin traer filas.
     params = {"pks": ["0"]} if usa_pks(sql) else {}
@@ -110,10 +127,10 @@ def _validar_consulta(engine: Engine, archivo: str, nombre: str, sql: str, r: Re
     except Exception as exc:
         r.errores.append(f"{archivo}: error al ejecutar la consulta: {_primera_linea(exc)}")
         return
-    faltantes = CONSULTAS[nombre] - columnas
+    faltantes = obligatorias - columnas
     if faltantes:
         r.errores.append(f"{archivo}: faltan columnas {sorted(faltantes)}")
-    sobrantes = columnas - CONSULTAS[nombre] - OPCIONALES.get(nombre, frozenset())
+    sobrantes = columnas - obligatorias - OPCIONALES.get(nombre, frozenset())
     if sobrantes:
         r.advertencias.append(f"{archivo}: columnas que no usa el contrato (se ignoran): {sorted(sobrantes)}")
 

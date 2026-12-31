@@ -9,6 +9,7 @@ from typing import Any
 
 from app.domain import campos as c
 from app.domain.documento import Documento
+from app.domain.tipos import TIPOS, TipoDocumento
 
 CAMPOS_TOTALES = c.CABECERA_TOTALES
 
@@ -84,7 +85,8 @@ def _secuencial(v: Any) -> Any:
 
 
 def armar_documentos(
-    cabeceras: list[dict], detalles: list[dict], pagos: list[dict], info: list[dict]
+    cabeceras: list[dict], detalles: list[dict], pagos: list[dict], info: list[dict],
+    tipo: TipoDocumento = TIPOS["facturas"],
 ) -> list[Documento]:
     lineas: dict[str, dict[Any, dict]] = defaultdict(dict)
     for fila in detalles:
@@ -121,7 +123,7 @@ def armar_documentos(
         totales = {k: f[k] for k in CAMPOS_TOTALES if f.get(k) is not None}
         if "secuencial" in f:
             f["secuencial"] = _secuencial(f["secuencial"])
-        campos = _campos(f, _CABECERA_PAYLOAD)
+        campos = _campos(f, _CABECERA_PAYLOAD | tipo.campos_extra)
         ordenadas = sorted(lineas.get(pk, {}).values(), key=lambda l: (l["_orden"] is None, l["_orden"]))
         documentos.append(Documento(
             pk_cliente=pk,
@@ -131,5 +133,6 @@ def armar_documentos(
             detalles=[{k: v for k, v in l.items() if k != "_orden"} for l in ordenadas],
             pagos=pagos_por_pk.get(pk, []),
             info_adicional=info_por_pk.get(pk, []),
+            lleva_pagos=tipo.lleva_pagos,
         ))
     return documentos
