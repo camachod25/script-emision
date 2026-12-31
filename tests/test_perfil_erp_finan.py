@@ -79,3 +79,7 @@ def test_notas_credito_escrituras():
     assert "SUBSTR(:clave_acceso, 11, 13)" in sql and "SUBSTR(:clave_acceso, 25, 15)" in sql
     assert "NCC_ESTADO_ELECTRONICO IN ('EN_PROCESO', 'RECIBIDA', 'DEVUELTA')" in sql
     assert "FCA_" not in sql and "FCA_" not in reclamar
+
+
+def test_notas_credito_observacion_recortada_al_limite_de_la_api():
+    assert "SUBSTR(c.NCC_OBSERVACION, 1, 300)" in PERFIL.sentencia(NC, "info_adicional")
